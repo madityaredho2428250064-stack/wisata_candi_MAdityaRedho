@@ -32,6 +32,7 @@ class ItemCard extends StatelessWidget {
           children: [
             // TODO: 3. Buat Image sebagai anak dari Column
             Expanded(
+              // TODO: 7. Implementasi Hero animation
               child: Hero(
                 tag: candi.imageAsset,
                 child: ClipRRect(

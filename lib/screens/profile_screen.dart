@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+
 import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +23,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String userName = '';
   int favoriteCandiCount = 0;
   late Color iconColor;
+
+  String _imageFile = '';
+  final picker  = ImagePicker();
+
+  void _showPicker() {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const ListTile(
+                title: Text('Image Source'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library),
+                title: const Text('Gallery'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _getImage(ImageSource.gallery);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_camera),
+                title: const Text('Camera'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _getImage(ImageSource.camera);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
 
   // Mengambil data pengguna dari SharedPreferences
   Future<void> loadUserData() async {
@@ -64,6 +106,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         isSignedIn = true;
         fullName = decryptedName;
         userName = decryptedUsername;
+        _imageFile = prefs.getString('profile_image_path') ?? '';
       });
     } catch (e) {
       debugPrint('Gagal mengambil data pengguna: $e');
@@ -109,6 +152,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await loadUserData();
   }
 
+  Future<void> _getImage(ImageSource source) async {
+   final image = await picker.pickImage(source: source);
+
+   if (image != null) {
+     final directory = await getApplicationDocumentsDirectory();
+
+     final savedImage = await File(image.path).copy(
+       '${directory.path}/profile_${DateTime.now().millisecondsSinceEpoch}_${image.name}',
+     );
+
+     final prefs = await SharedPreferences.getInstance();
+
+     await prefs.setString('profile_image_path', savedImage.path);
+
+     if (!mounted) return;
+
+     setState(() {
+       _imageFile = savedImage.path;
+     });
+   }
+  }
+
+
   // TODO: 6. Implementasi fungsi signOut
   Future<void> signOut() async {
     final prefs = await SharedPreferences.getInstance();
@@ -117,11 +183,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await prefs.setString('fullname', '');
     await prefs.setString('username', '');
     await prefs.setString('password', '');
+    await prefs.remove('profile_image_path');
 
     setState(() {
       isSignedIn = false;
       fullName = '';
       userName = '';
+      _imageFile = '';
     });
   }
 
@@ -204,16 +272,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             shape: BoxShape.circle,
                           ),
-                          child: const CircleAvatar(
+                          child: CircleAvatar(
                             radius: 50,
-                            backgroundImage: AssetImage(
+                            backgroundImage: const AssetImage(
                               'images/placeholder_image.png',
                             ),
+                             foregroundImage: _imageFile.isNotEmpty
+                                 ? FileImage(File(_imageFile))
+                                  : null,
                           ),
                         ),
                         if (isSignedIn)
                           IconButton(
-                            onPressed: () {},
+                            onPressed: _showPicker,
                             icon: Icon(
                               Icons.camera_alt,
                               color: Colors.deepPurple[50],
@@ -259,13 +330,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 20),
                 isSignedIn
                     ? TextButton(
-                        onPressed: signOut,
-                        child: const Text('Sign Out'),
-                      )
+                  onPressed: signOut,
+                  child: const Text('Sign Out'),
+                )
                     : TextButton(
-                        onPressed: signIn,
-                        child: const Text('Sign In'),
-                      ),
+                  onPressed: signIn,
+                  child: const Text('Sign In'),
+                ),
               ],
             ),
           ),
